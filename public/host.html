@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Hôte du Quiz</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bangers&display=swap" rel="stylesheet">
+
+    <style>
+        /* --- STYLE GLOBAL AVEC BACKGROUND --- */
+        body {
+            background-image: url('background quiz.jpg'); 
+            background-size: cover;       
+            background-repeat: no-repeat; 
+            background-attachment: fixed; 
+            background-position: center;  
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center; 
+            padding-top: 20px;
+        }
+
+        h1 {
+            font-family: 'Bangers', cursive;
+            background-color: #fff;
+            color: #333;
+            display: inline-block;
+            padding: 15px 50px;
+            border-radius: 50px;
+            border: 4px solid #333;
+            box-shadow: 6px 6px 0px rgba(0,0,0,0.8);
+            font-size: 50px; 
+            margin-bottom: 30px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            text-shadow: 2px 2px 0px rgba(0,0,0,0.1);
+        }
+
+        h2, h3 { 
+            font-family: 'Bangers', cursive;
+            color: #333;
+            letter-spacing: 1px;
+            font-size: 28px;
+        }
+
+        /* --- BARRE CONTRÔLE MUSIQUE FLOTTANTE --- */
+        .floating-sound-bar {
+            position: fixed;
+            top: 16px;
+            right: 20px;
+            z-index: 9999;
+        }
+        .sound-toggle-btn {
+            font-family: 'Bangers', cursive;
+            font-size: 18px;
+            letter-spacing: 1px;
+            background: #fff;
+            color: #333;
+            border: 3px solid #333;
+            border-radius: 12px;
+            padding: 8px 16px;
+            cursor: pointer;
+            box-shadow: 4px 4px 0 #333;
+        }
+        .sound-toggle-btn.muted {
+            background: #ffe5e5;
+            color: #b71c1c;
+        }
+
+        /* --- CONTENEURS SEMI-TRANSPARENTS --- */
+        #setup-screen, #question-screen, #leaderboard-screen, #final-screen {
+            background-color: rgba(255, 255, 255, 0.95);
+            padding: 30px;
+            border-radius: 20px;
+            margin: 0 auto 30px auto;
+            max-width: 900px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5); 
+            border: 3px solid #333;
+            overflow: visible !important;
+        }
+
+        /* --- PANNEAU SAUVEGARDE / CHARGEMENT --- */
+        .save-manager-box {
+            background: #eef6ff;
+            border: 3px solid #333;
+            border-radius: 15px;
+            padding: 16px;
+            margin: 0 auto 25px auto;
+            width: 90%;
+            text-align: left;
+            box-shadow: 4px 4px 0 #333;
+        }
+        .save-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            margin-top: 10px;
+        }
+        .save-input {
+            flex: 1;
+            min-width: 200px;
+            padding: 10px;
+            font-size: 18px;
+            font-family: 'Bangers', cursive;
+            letter-spacing: 1px;
+            border: 2px solid #333;
+            border-radius: 8px;
+        }
+        .mini-btn {
+            font-family: 'Bangers', cursive;
+            font-size: 18px;
+            letter-spacing: 1px;
+            padding: 9px 15px;
+            border: 2px solid #333;
+            border-radius: 8px;
+            cursor: pointer;
+            color: #fff;
+            background: #1368ce;
+            box-shadow: 0 3px 0 #000;
+        }
+        .mini-btn.green { background: #26890c; }
+        .mini-btn.orange { background: #d89e00; color: #111; }
+        .mini-btn.red { background: #d93025; }
+
+        /* --- MISE À JOUR DU CADRE SALLE D'ATTENTE --- */
+        #lobby-screen {
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 20px;
+            border-radius: 20px;
+            border: 3px solid #333;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            margin-right: 20px;
+            margin-left: auto;
+            width: 600px; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #lobby-card {
+            display: flex;
+            flex-direction: row;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            gap: 20px;
+        }
+
+        .lobby-left-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            flex: 1;
+        }
+
+        #qr-container {
+            background: white;
+            padding: 10px;
+            border: 3px solid #333;
+            border-radius: 15px;
+            box-shadow: 4px 4px 0px #333;
+            text-align: center;
+            width: 200px;
+        }
+
+        #qrcode canvas, #qrcode img {
+            width: 140px !important;
+            height: 140px !important;
+            margin: 0 auto;
+        }
+
+        #q-text, #q-explanation, .input-ans, select, .start-btn, .add-btn {
+            font-family: 'Bangers', cursive;
+            letter-spacing: 1px;
+        }
+
+        #q-text { width: 90%; padding: 12px; font-size: 20px; margin-bottom: 20px; border: 3px solid #333; border-radius: 10px; }
+        #q-explanation {
+            width: 90%;
+            min-height: 70px;
+            padding: 12px;
+            font-size: 18px;
+            margin-bottom: 12px;
+            border: 3px solid #333;
+            border-radius: 10px;
+            resize: vertical;
+        }
+        .optional-box {
+            background: #f7f9fc;
+            border: 2px dashed #333;
+            border-radius: 12px;
+            padding: 15px;
+            margin: 18px auto;
+            width: 90%;
+            text-align: left;
+        }
+        .explanation-display {
+            background: #fff8e1;
+            border: 3px solid #333;
+            border-radius: 14px;
+            padding: 15px 20px;
+            margin: 0 auto 25px auto;
+            max-width: 780px;
+            text-align: left;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .explanation-display p {
+            margin: 0 0 12px 0;
+            font-size: 17px;
+            color: #222;
+            white-space: pre-line;
+        }
+        .doc-link-btn {
+            display: inline-block;
+            background: #1368ce;
+            color: #fff !important;
+            text-decoration: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            border: 2px solid #333;
+            font-family: 'Bangers', cursive;
+            font-size: 20px;
+            margin-top: 8px;
+        }
+        .video-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            margin: 12px auto;
+            width: 100%;
+        }
+        .video-actions {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 4px;
+        }
+        .fullscreen-video-btn {
+            font-family: 'Bangers', cursive;
+            font-size: 20px;
+            letter-spacing: 1px;
+            background: #333;
+            color: #fff;
+            border: 3px solid #000;
+            border-radius: 10px;
+            padding: 8px 18px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #000;
+        }
+        .fullscreen-video-btn.reveal-btn {
+            background: #26890c;
+        }
+        .fullscreen-video-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #000;
+        }
+        .video-notice {
+            font-family: 'Bangers', cursive;
+            font-size: 24px;
+            color: #333;
+            margin-bottom: 12px;
+        }
+        .input-ans { font-size: 18px; }
+        .add-btn { background-color: #26890c; color: white; padding: 12px 25px; font-size: 22px; border-radius: 10px; border: 3px solid #333; cursor:pointer; margin-top:10px; box-shadow: 0 4px 0 #1a5e08; }
+        .add-btn:disabled { background-color: #777; cursor: wait; }
+        .start-btn { background-color: #333; color: white; padding: 15px 45px; font-size: 26px; border-radius: 10px; border: 3px solid #000; cursor:pointer; transition: 0.2s; box-shadow: 0 5px 0 #000; }
+        .start-btn:disabled { background-color: #999; border-color: #666; box-shadow: none; }
+        
+        #timer-circle { font-family: 'Bangers', cursive; width: 90px; height: 90px; background-color: #333; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 50px; margin: 0 auto 20px auto; border: 5px solid #fff; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+        .btn-answer { font-family: 'Bangers', cursive; font-size: 30px; border: 3px solid #333; border-radius: 10px; box-shadow: 0 4px 0 rgba(0,0,0,0.3); }
+        .question-item { background: white; padding: 15px; margin: 10px 0; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; border: 2px solid #333; }
+        .hidden { display: none !important; }
+        .player-badge { background:#fff; border:2px solid #333; padding:5px 10px; border-radius:10px; box-shadow:2px 2px 0 #333; font-family:'Bangers'; font-size:18px; margin: 2px; }
+
+        .animate-pop {
+            animation: popIn 0.6s cubic-bezier(0.17, 0.89, 0.32, 1.49) forwards;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .winner-1 { 
+            font-size: 55px !important; 
+            border: 5px solid #d89e00 !important; 
+            background: #fffdf5 !important;
+            box-shadow: 0 0 20px rgba(216, 158, 0, 0.4) !important;
+            color: #d89e00 !important;
+        }
+        .winner-2 { font-size: 40px !important; border: 3px solid #999 !important; color: #666 !important; }
+        .winner-3 { font-size: 35px !important; border: 3px solid #cd7f32 !important; color: #a0522d !important; }
+    </style>
+</head>
+<body>
+
+    <div class="floating-sound-bar">
+        <button id="global-music-btn" class="sound-toggle-btn" onclick="toggleMusic()">🔇 MUSIQUE : OFF</button>
+    </div>
+    
+    <div id="setup-screen">
+        <h1>Espace Animateur</h1>
+
+        <!-- GESTIONNAIRE DE SAUVEGARDE / CHARGEMENT -->
+        <div class="save-manager-box">
+            <h3 style="margin: 0;">💾 MES QUIZ SAUVEGARDÉS (PRÉPARER À L'AVANCE)</h3>
+            <div class="save-row">
+                <input type="text" id="quiz-save-title" class="save-input" placeholder="NOM DU QUIZ (EX: SOIRÉE NOËL)...">
+                <button type="button" class="mini-btn green" onclick="saveQuizToServer()">💾 SAUVEGARDER SUR LE SERVEUR</button>
+                <button type="button" class="mini-btn orange" onclick="exportQuizJson()">⬇️ EXPORTER (.JSON)</button>
+            </div>
+            <div class="save-row">
+                <select id="saved-quizzes-select" class="save-input" style="min-width: 240px;">
+                    <option value="">-- CHOISIR UN QUIZ SAUVEGARDÉ --</option>
+                </select>
+                <button type="button" class="mini-btn" onclick="loadQuizFromServer()">📂 CHARGER</button>
+                <button type="button" class="mini-btn red" onclick="deleteSavedQuiz()">🗑️ SUPPRIMER</button>
+                <label class="mini-btn" style="background:#555; display:inline-block;">
+                    ⬆️ IMPORTER (.JSON)
+                    <input type="file" id="import-json-input" accept=".json,application/json" style="display:none;" onchange="importQuizJson(event)">
+                </label>
+            </div>
+        </div>
+
+        <div id="lobby"> 
+            <div id="creation-form">
+                <h3>Créer / Modifier une Question</h3>
+                <p style="font-size: 14px; color: #666; font-family: sans-serif;">(Remplissez au moins 2 réponses. Laissez vide pour proposer moins de choix)</p>
+                <input type="text" id="q-text" placeholder="ÉCRIS TA QUESTION ICI...">
+                <div style="margin-bottom: 15px; width: 90%; margin: 10px auto;">
+                    <label for="q-media" style="font-weight: bold; display: block; margin-bottom: 5px; font-family: sans-serif;">🖼️ MÉDIA (IMAGE/VIDÉO) :</label>
+                    <input type="file" id="q-media" accept="image/*,video/*" onchange="showPreview()">
+                    <div id="preview-box" style="margin-top: 10px;"></div>
+                </div>
+                <div style="margin: 15px auto; width: 90%; text-align: left;">
+                    <label style="font-weight: bold; font-family: sans-serif;">⏱️ TEMPS DE RÉPONSE :</label>
+                    <select id="q-timer" style="padding: 8px; border-radius: 8px; font-size:18px; border: 2px solid #333;">
+                        <option value="5">5 SECONDES</option>
+                        <option value="10" selected>10 SECONDES</option>
+                        <option value="20">20 SECONDES</option>
+                        <option value="30">30 SECONDES</option>
+                        <option value="60">60 SECONDES</option>
+                    </select>
+                </div>
+                <div class="input-group"><input type="checkbox" class="correct-cb" value="0"><input type="text" id="ans-0" class="input-ans red" placeholder="RÉPONSE A (Obligatoire)"></div>
+                <div class="input-group"><input type="checkbox" class="correct-cb" value="1"><input type="text" id="ans-1" class="input-ans blue" placeholder="RÉPONSE B (Obligatoire)"></div>
+                <div class="input-group"><input type="checkbox" class="correct-cb" value="2"><input type="text" id="ans-2" class="input-ans yellow" placeholder="RÉPONSE C (Optionnel)"></div>
+                <div class="input-group"><input type="checkbox" class="correct-cb" value="3"><input type="text" id="ans-3" class="input-ans green" placeholder="RÉPONSE D (Optionnel)"></div>
+
+                <div class="optional-box">
+                    <h3 style="margin-top: 0; margin-bottom: 8px;">💡 EXPLICATION APRÈS RÉPONSE (FACULTATIF)</h3>
+                    <textarea id="q-explanation" placeholder="EXPLICATION DE LA RÉPONSE (OPTIONNEL)..."></textarea>
+                    <label for="q-explanation-media" style="font-weight: bold; display: block; margin-bottom: 5px; font-family: sans-serif;">📎 PHOTO, VIDÉO OU DOCUMENT D'EXPLICATION (OPTIONNEL) :</label>
+                    <input type="file" id="q-explanation-media" accept="image/*,video/*,.pdf,.doc,.docx,.txt,.ppt,.pptx" onchange="showExplanationPreview()">
+                    <div id="explanation-preview-box" style="margin-top: 10px;"></div>
+                </div>
+
+                <button class="add-btn" onclick="addQuestion()">AJOUTER LA QUESTION</button>
+            </div>
+            <div id="questions-list-view">
+                <h3>QUESTIONS PRÊTES :</h3>
+                <div id="questions-list-container"></div>
+            </div>
+            <button class="start-btn" onclick="openLobby()" style="background-color: #1368ce; width: 100%; margin-top: 20px;">PASSER À LA SALLE D'ATTENTE ➡️</button>
+        </div>
+    </div>
+
+    <div id="lobby-screen" class="hidden">
+        <h1>SALLE D'ATTENTE</h1>
+        <div id="lobby-card">
+            <div class="lobby-left-col">
+                <h2>JOUEURS CONNECTÉS</h2>
+                <div id="player-list-lobby"></div>
+                <div style="margin-top: 10px; width: 100%;">
+                    <button onclick="toggleMusic()" id="music-btn-lobby" class="start-btn" style="font-size:16px; padding:8px 15px; margin-bottom: 10px;">🔇 COUPER LA MUSIQUE</button>
+                    <button class="start-btn" id="final-start-btn" onclick="startGame()" disabled style="font-size:18px; padding:12px; width: 100%;">ATTENTE DE JOUEURS... ⏳</button>
+                </div>
+            </div>
+            <div id="qr-container">
+                <h3>SCANNE POUR REJOINDRE !</h3>
+                <div id="qrcode"></div>
+                <p id="url-display" style="font-size: 11px; font-family: sans-serif; margin-top: 5px;"></p>
+            </div>
+        </div>
+    </div>
+
+    <div id="question-screen" class="hidden">
+        <div id="video-wait-notice" class="video-notice hidden">🎬 REGARDE LA VIDÉO — LA QUESTION APPARAÎTRA JUSTE APRÈS...</div>
+        <div id="media-container"></div>
+        <div id="question-content-after-video">
+            <div id="timer-circle">10</div>
+            <div id="timer-container" style="width: 100%; height: 20px; background-color: #ddd; margin-bottom: 20px; border-radius: 10px; overflow: hidden; border: 2px solid #333;">
+                <div id="timer-bar" style="width: 100%; height: 100%; background-color: #864cbf;"></div>
+            </div>
+            <h2 id="question-text">...</h2>
+            <div class="answers-grid" id="host-answers"></div>
+        </div>
+    </div>
+
+    <div id="leaderboard-screen" class="hidden">
+        <h2>CLASSEMENT PROVISOIRE</h2>
+        <div id="scores" style="margin-bottom: 25px; font-family: 'Bangers', cursive; font-size: 24px;"></div>
+        <div id="host-explanation-box" class="explanation-display hidden"></div>
+        <button class="start-btn" onclick="nextQuestion()">SUIVANT ➡️</button>
+    </div>
+
+    <div id="final-screen" class="hidden">
+        <h1>PODIUM FINAL</h1>
+        <div id="final-scores" style="font-family: 'Bangers', cursive;"></div>
+        <button class="start-btn" onclick="resetGame(false)">REJOUER (Modifier les questions)</button>
+        <button class="start-btn" onclick="resetGame(true)" style="background-color: #d93025; margin-top: 10px;">NOUVEAU QUIZ (Vider les questions)</button>
+    </div>
+
+    <audio id="bg-music" loop><source src="kahoot_music.mp3" type="audio/mpeg"></audio>
+
+    <script>
+        const socket = io();
+        const music = document.getElementById('bg-music');
+        let gameStarted = false;
+        let musicManuallyMuted = false;
+        let musicPausedForVideo = false;
+        
+        window.onload = () => {
+            const currentUrl = window.location.origin + "/player.html";
+            document.getElementById('url-display').innerText = window.location.host;
+            new QRCode(document.getElementById("qrcode"), { text: currentUrl, width: 180, height: 180 });
+            music.pause();
+            updateMusicButtonsUI();
+            refreshSavedQuizzesList();
+            socket.emit('request-list');
+        };
+        
+        let localQuestions = [];
+        let timerInterval;
+        let questionRevealed = false;
+        let tempExistingMedia = null; 
+        let tempExistingExplanationMedia = null;
+
+        // --- SAUVEGARDE / CHARGEMENT DES QUIZ ---
+        async function refreshSavedQuizzesList() {
+            try {
+                const res = await fetch('/api/quizzes');
+                const list = await res.json();
+                const select = document.getElementById('saved-quizzes-select');
+                select.innerHTML = `<option value="">-- CHOISIR UN QUIZ SAUVEGARDÉ (${list.length}) --</option>`;
+                list.forEach(item => {
+                    const opt = document.createElement('option');
+                    opt.value = item.id;
+                    opt.textContent = `${item.title} (${item.count} question${item.count > 1 ? 's' : ''})`;
+                    select.appendChild(opt);
+                });
+            } catch (e) {
+                console.error('Erreur chargement liste quiz:', e);
+            }
+        }
+
+        async function saveQuizToServer() {
+            const title = document.getElementById('quiz-save-title').value.trim();
+            if (!title) return alert("Donne un nom à ton quiz avant de sauvegarder !");
+            if (localQuestions.length === 0) return alert("Ajoute au moins une question avant de sauvegarder !");
+
+            try {
+                const res = await fetch('/api/quizzes', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ title, questions: localQuestions })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erreur sauvegarde');
+                await refreshSavedQuizzesList();
+                document.getElementById('saved-quizzes-select').value = data.id;
+                alert(`Quiz "${title}" sauvegardé !`);
+            } catch (err) {
+                alert("Erreur lors de la sauvegarde : " + err.message);
+            }
+        }
+
+        async function loadQuizFromServer() {
+            const id = document.getElementById('saved-quizzes-select').value;
+            if (!id) return alert("Sélectionne un quiz dans la liste !");
+
+            try {
+                const res = await fetch(`/api/quizzes/${encodeURIComponent(id)}`);
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erreur chargement');
+                document.getElementById('quiz-save-title').value = data.title || '';
+                socket.emit('load-questions', data.questions || []);
+                alert(`Quiz "${data.title}" chargé (${(data.questions || []).length} questions) !`);
+            } catch (err) {
+                alert("Impossible de charger ce quiz : " + err.message);
+            }
+        }
+
+        async function deleteSavedQuiz() {
+            const id = document.getElementById('saved-quizzes-select').value;
+            if (!id) return alert("Sélectionne un quiz à supprimer !");
+            if (!confirm("Supprimer définitivement ce quiz sauvegardé ?")) return;
+
+            try {
+                await fetch(`/api/quizzes/${encodeURIComponent(id)}`, { method: 'DELETE' });
+                await refreshSavedQuizzesList();
+            } catch (err) {
+                alert("Erreur lors de la suppression");
+            }
+        }
+
+        function exportQuizJson() {
+            if (localQuestions.length === 0) return alert("Aucune question à exporter !");
+            const title = document.getElementById('quiz-save-title').value.trim() || 'mon_quiz';
+            const blob = new Blob([JSON.stringify({ title, exportedAt: new Date().toISOString(), questions: localQuestions }, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${title.replace(/[^a-zA-Z0-9_-]/g, '_')}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function importQuizJson(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    const importedQuestions = Array.isArray(parsed) ? parsed : parsed.questions;
+                    if (!Array.isArray(importedQuestions)) throw new Error("Format JSON invalide");
+                    if (parsed.title) document.getElementById('quiz-save-title').value = parsed.title;
+                    socket.emit('load-questions', importedQuestions);
+                    alert(`Quiz importé (${importedQuestions.length} questions) !`);
+                } catch (err) {
+                    alert("Fichier JSON invalide : " + err.message);
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // --- VIDEOS & MUSIQUE ---
+        function stopAllVideos() {
+            document.querySelectorAll('video').forEach(vid => {
+                try {
+                    vid.pause();
+                    vid.currentTime = 0;
+                    vid.removeAttribute('src');
+                    vid.load();
+                } catch (e) {}
+            });
+            if (document.fullscreenElement || document.webkitFullscreenElement) {
+                try {
+                    if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+                    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+                } catch (e) {}
+            }
+            musicPausedForVideo = false;
+        }
+
+        function updateMusicButtonsUI() {
+            const isMuted = musicManuallyMuted || music.paused;
+            const globalBtn = document.getElementById('global-music-btn');
+            const lobbyBtn = document.getElementById('music-btn-lobby');
+
+            if (globalBtn) {
+                globalBtn.innerText = isMuted ? "🔇 MUSIQUE : OFF" : "🎵 MUSIQUE : ON";
+                globalBtn.classList.toggle('muted', isMuted);
+            }
+            if (lobbyBtn) {
+                lobbyBtn.innerText = isMuted ? "🎵 ACTIVER LA MUSIQUE" : "🔇 COUPER LA MUSIQUE";
+            }
+        }
+
+        function toggleMusic() {
+            if (!musicManuallyMuted && !music.paused) {
+                musicManuallyMuted = true;
+                musicPausedForVideo = false;
+                music.pause();
+            } else {
+                musicManuallyMuted = false;
+                musicPausedForVideo = false;
+                if (gameStarted) {
+                    music.play().catch(e => console.log("Son bloqué"));
+                }
+            }
+            updateMusicButtonsUI();
+        }
+
+        function pauseMusicForVideo() {
+            if (!music.paused) {
+                musicPausedForVideo = true;
+                music.pause();
+                updateMusicButtonsUI();
+            }
+        }
+
+        function resumeMusicAfterVideo() {
+            if (musicPausedForVideo && !musicManuallyMuted && gameStarted) {
+                musicPausedForVideo = false;
+                music.play().catch(e => console.log("Son bloqué"));
+                updateMusicButtonsUI();
+            }
+        }
+
+        function requestVideoFullscreen(targetEl) {
+            if (!targetEl) return;
+            const req = targetEl.requestFullscreen || targetEl.webkitRequestFullscreen || targetEl.mozRequestFullScreen || targetEl.msRequestFullscreen;
+            if (req) {
+                const promise = req.call(targetEl);
+                if (promise && typeof promise.catch === 'function') {
+                    promise.catch(err => console.log("Plein écran refusé:", err));
+                }
+            }
+        }
+
+        function openLobby() {
+            if(localQuestions.length === 0) return alert("AJOUTE AU MOINS UNE QUESTION !");
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('lobby-screen').classList.remove('hidden');
+            socket.emit('request-list');
+        }
+
+        socket.on('update-player-list', (players) => {
+            const list = document.getElementById('player-list-lobby');
+            list.innerHTML = players.map(p => `<span class="player-badge">👾 ${p.name.toUpperCase()}</span>`).join('');
+            const startBtn = document.getElementById('final-start-btn');
+            if(players.length > 0) { startBtn.disabled = false; startBtn.innerText = "LANCER LE QUIZ (" + players.length + " JOUEURS) 🚀"; }
+        });
+
+        function startGame() {
+            gameStarted = true;
+            document.getElementById('lobby-screen').classList.add('hidden');
+            socket.emit('start-game');
+            if (!musicManuallyMuted) {
+                music.play().catch(e => console.log("Son bloqué"));
+            }
+            updateMusicButtonsUI();
+        }
+
+        async function uploadFileToServer(file) {
+            const response = await fetch('/upload', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': file.type || 'application/octet-stream',
+                    'x-filename': encodeURIComponent(file.name)
+                },
+                body: file
+            });
+
+            if (!response.ok) {
+                throw new Error("Échec de l'envoi du fichier " + file.name);
+            }
+
+            return await response.json();
+        }
+
+        function isVideoMedia(mediaObj) {
+            if (!mediaObj) return false;
+            const src = typeof mediaObj === 'string' ? mediaObj : (mediaObj.url || mediaObj.dataUrl || '');
+            const mime = typeof mediaObj === 'string' ? '' : (mediaObj.mimeType || '');
+            const name = typeof mediaObj === 'string' ? src : (mediaObj.name || src || '');
+            return mime.startsWith('video') || src.startsWith('data:video') || /\.(mp4|webm|ogg|mov)(\?|$)/i.test(name);
+        }
+
+        function isImageMedia(mediaObj) {
+            if (!mediaObj) return false;
+            const src = typeof mediaObj === 'string' ? mediaObj : (mediaObj.url || mediaObj.dataUrl || '');
+            const mime = typeof mediaObj === 'string' ? '' : (mediaObj.mimeType || '');
+            const name = typeof mediaObj === 'string' ? src : (mediaObj.name || src || '');
+            return mime.startsWith('image') || src.startsWith('data:image') || /\.(jpg|jpeg|png|gif|webp)(\?|$)/i.test(name);
+        }
+
+        function showPreview() {
+            const fileInput = document.getElementById('q-media');
+            const previewBox = document.getElementById('preview-box');
+            if (fileInput.files && fileInput.files[0]) {
+                const file = fileInput.files[0];
+                previewBox.style.display = 'block';
+                const objectUrl = URL.createObjectURL(file);
+                renderMediaInBox({ url: objectUrl, mimeType: file.type, name: file.name }, previewBox, { autoPlay: false });
+            }
+        }
+
+        function showExplanationPreview() {
+            const fileInput = document.getElementById('q-explanation-media');
+            const previewBox = document.getElementById('explanation-preview-box');
+            if (fileInput.files && fileInput.files[0]) {
+                const file = fileInput.files[0];
+                previewBox.style.display = 'block';
+                const objectUrl = URL.createObjectURL(file);
+                renderMediaInBox({ url: objectUrl, mimeType: file.type, name: file.name }, previewBox, { autoPlay: false });
+            }
+        }
+
+        function renderMediaInBox(mediaObj, container, options = {}) {
+            container.innerHTML = '';
+            if (!mediaObj) return;
+
+            const src = typeof mediaObj === 'string' ? mediaObj : (mediaObj.url || mediaObj.dataUrl);
+            const fileName = typeof mediaObj === 'string' ? 'Document joint' : (mediaObj.name || 'Document joint');
+
+            if (isVideoMedia(mediaObj)) {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'video-wrapper';
+
+                const videoEl = document.createElement('video');
+                videoEl.src = src;
+                videoEl.controls = true;
+                videoEl.playsInline = true;
+                videoEl.style.maxWidth = '100%';
+                videoEl.style.maxHeight = options.large ? '420px' : '300px';
+                videoEl.style.borderRadius = '10px';
+                videoEl.style.backgroundColor = '#000';
+
+                let finishedTriggered = false;
+                const handleDone = () => {
+                    if (finishedTriggered) return;
+                    finishedTriggered = true;
+                    resumeMusicAfterVideo();
+                    if (typeof options.onVideoEnded === 'function') {
+                        options.onVideoEnded();
+                    }
+                };
+
+                videoEl.addEventListener('play', pauseMusicForVideo);
+                videoEl.addEventListener('pause', () => {
+                    if (!options.onVideoEnded) {
+                        resumeMusicAfterVideo();
+                    }
+                });
+                videoEl.addEventListener('ended', handleDone);
+
+                const actions = document.createElement('div');
+                actions.className = 'video-actions';
+
+                const fsBtn = document.createElement('button');
+                fsBtn.type = 'button';
+                fsBtn.className = 'fullscreen-video-btn';
+                fsBtn.innerText = '⛶ PLEIN ÉCRAN';
+                fsBtn.onclick = () => requestVideoFullscreen(videoEl);
+                actions.appendChild(fsBtn);
+
+                if (typeof options.onRevealNow === 'function') {
+                    const revealBtn = document.createElement('button');
+                    revealBtn.type = 'button';
+                    revealBtn.className = 'fullscreen-video-btn reveal-btn';
+                    revealBtn.innerText = '⏭️ AFFICHER LA QUESTION MAINTENANT';
+                    revealBtn.onclick = () => {
+                        try { videoEl.pause(); } catch (e) {}
+                        resumeMusicAfterVideo();
+                        options.onRevealNow();
+                    };
+                    actions.appendChild(revealBtn);
+                }
+
+                wrapper.appendChild(videoEl);
+                wrapper.appendChild(actions);
+                container.appendChild(wrapper);
+
+                if (options.autoPlay) {
+                    pauseMusicForVideo();
+                    videoEl.play().catch(() => {
+                        resumeMusicAfterVideo();
+                    });
+                }
+            } else if (isImageMedia(mediaObj)) {
+                const imgEl = document.createElement('img');
+                imgEl.src = src;
+                imgEl.style.maxWidth = '100%';
+                imgEl.style.maxHeight = '320px';
+                imgEl.style.borderRadius = '10px';
+                container.appendChild(imgEl);
+            } else {
+                const linkEl = document.createElement('a');
+                linkEl.href = src;
+                linkEl.download = fileName;
+                linkEl.className = 'doc-link-btn';
+                linkEl.innerText = `📄 ${fileName}`;
+                container.appendChild(linkEl);
+            }
+        }
+
+        function renderExplanationBlock(explanation, explanationMedia, container) {
+            const hasText = explanation && explanation.trim() !== '';
+            const hasMedia = Boolean(explanationMedia);
+            if (!hasText && !hasMedia) {
+                container.innerHTML = '';
+                container.classList.add('hidden');
+                return;
+            }
+            container.classList.remove('hidden');
+            container.innerHTML = `<h3 style="margin:0 0 8px 0;">💡 EXPLICATION :</h3>`;
+            if (hasText) {
+                const p = document.createElement('p');
+                p.innerText = explanation.trim();
+                container.appendChild(p);
+            }
+            if (hasMedia) {
+                const mediaDiv = document.createElement('div');
+                renderMediaInBox(explanationMedia, mediaDiv, { autoPlay: false });
+                container.appendChild(mediaDiv);
+            }
+        }
+
+        function resetCreationForm() {
+            document.getElementById('q-text').value = ''; 
+            document.getElementById('q-explanation').value = '';
+            document.getElementById('q-media').value = '';
+            document.getElementById('q-explanation-media').value = '';
+            tempExistingMedia = null;
+            tempExistingExplanationMedia = null;
+            document.querySelectorAll('.input-ans').forEach(i => i.value = '');
+            document.querySelectorAll('.correct-cb').forEach(cb => cb.checked = false);
+            document.getElementById('preview-box').style.display = 'none';
+            document.getElementById('preview-box').innerHTML = '';
+            document.getElementById('explanation-preview-box').style.display = 'none';
+            document.getElementById('explanation-preview-box').innerHTML = '';
+        }
+
+        async function addQuestion() { 
+            const btn = document.querySelector('.add-btn');
+            const q = document.getElementById('q-text').value.trim();
+            const duration = document.getElementById('q-timer').value; 
+            const explanation = document.getElementById('q-explanation').value.trim();
+            const rawAnswers = [
+                document.getElementById('ans-0').value.trim(),
+                document.getElementById('ans-1').value.trim(),
+                document.getElementById('ans-2').value.trim(),
+                document.getElementById('ans-3').value.trim()
+            ];
+            const filteredAnswers = rawAnswers.filter(ans => ans !== "");
+            const correctIndices = Array.from(document.querySelectorAll('.correct-cb:checked')).map(cb => parseInt(cb.value));
+
+            if (!q || filteredAnswers.length < 2 || correctIndices.length === 0) {
+                return alert("Données manquantes (question, au moins 2 réponses et 1 bonne réponse cochée) !");
+            }
+
+            const mediaFile = document.getElementById('q-media').files[0];
+            const expMediaFile = document.getElementById('q-explanation-media').files[0];
+
+            btn.disabled = true;
+            btn.innerText = "ENVOI DES FICHIERS...";
+
+            try {
+                let mediaData = tempExistingMedia;
+                if (mediaFile) {
+                    mediaData = await uploadFileToServer(mediaFile);
+                }
+
+                let explanationMediaData = tempExistingExplanationMedia;
+                if (expMediaFile) {
+                    explanationMediaData = await uploadFileToServer(expMediaFile);
+                }
+
+                socket.emit('add-question', {
+                    question: q,
+                    answers: filteredAnswers,
+                    correct: correctIndices,
+                    media: mediaData,
+                    duration: parseInt(duration),
+                    explanation: explanation,
+                    explanationMedia: explanationMediaData
+                });
+
+                resetCreationForm();
+            } catch (err) {
+                console.error(err);
+                alert("Impossible d'ajouter la question : " + (err.message || "erreur fichier"));
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "AJOUTER LA QUESTION";
+            }
+        }
+
+        socket.on('update-question-list', (questions) => {
+            localQuestions = questions;
+            const container = document.getElementById('questions-list-container');
+            container.innerHTML = questions.map((q, index) => 
+                `<div class="question-item">
+                    <span><strong>${index+1}. ${q.question}</strong> ${q.media ? '🎬' : ''} ${(q.explanation || q.explanationMedia) ? '💡' : ''}</span> 
+                    <div>
+                        <button onclick="editQuestion(${index})" style="background:none; border:none; font-size:20px; cursor:pointer;">✏️</button>
+                        <button onclick="deleteQuestion(${index})" style="background:none; border:none; font-size:20px; cursor:pointer;">❌</button>
+                    </div>
+                </div>`
+            ).join('');
+        });
+
+        function editQuestion(index) {
+            const q = localQuestions[index];
+            
+            document.getElementById('q-text').value = q.question;
+            document.getElementById('q-timer').value = q.duration || 10;
+            document.getElementById('q-explanation').value = q.explanation || '';
+            document.getElementById('q-media').value = '';
+            document.getElementById('q-explanation-media').value = '';
+            
+            document.querySelectorAll('.input-ans').forEach(i => i.value = '');
+            document.querySelectorAll('.correct-cb').forEach(cb => cb.checked = false);
+            
+            q.answers.forEach((ans, i) => {
+                if (document.getElementById(`ans-${i}`)) {
+                    document.getElementById(`ans-${i}`).value = ans;
+                }
+            });
+            
+            q.correct.forEach(c => {
+                const cb = document.querySelector(`.correct-cb[value="${c}"]`);
+                if (cb) cb.checked = true;
+            });
+            
+            tempExistingMedia = q.media || null;
+            const previewBox = document.getElementById('preview-box');
+            if (q.media) {
+                previewBox.style.display = 'block';
+                renderMediaInBox(q.media, previewBox, { autoPlay: false });
+            } else {
+                previewBox.style.display = 'none';
+                previewBox.innerHTML = '';
+            }
+
+            tempExistingExplanationMedia = q.explanationMedia || null;
+            const expPreviewBox = document.getElementById('explanation-preview-box');
+            if (q.explanationMedia) {
+                expPreviewBox.style.display = 'block';
+                renderMediaInBox(q.explanationMedia, expPreviewBox, { autoPlay: false });
+            } else {
+                expPreviewBox.style.display = 'none';
+                expPreviewBox.innerHTML = '';
+            }
+            
+            deleteQuestion(index);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function deleteQuestion(index) { socket.emit('delete-question', index); }
+
+        function notifyServerVideoFinished() {
+            if (questionRevealed) return;
+            questionRevealed = true;
+            document.getElementById('video-wait-notice').classList.add('hidden');
+            socket.emit('video-finished');
+        }
+
+        socket.on('new-question', (data) => {
+            stopAllVideos();
+            if (timerInterval) clearInterval(timerInterval);
+            questionRevealed = false;
+
+            document.getElementById('leaderboard-screen').classList.add('hidden');
+            document.getElementById('question-screen').classList.remove('hidden');
+            document.getElementById('question-content-after-video').classList.add('hidden');
+
+            const mc = document.getElementById('media-container');
+            mc.innerHTML = '';
+            mc.style.display = data.media ? 'block' : 'none';
+
+            const hasVideo = isVideoMedia(data.media);
+
+            if (hasVideo) {
+                document.getElementById('video-wait-notice').classList.remove('hidden');
+                renderMediaInBox(data.media, mc, {
+                    large: true,
+                    autoPlay: true,
+                    onVideoEnded: notifyServerVideoFinished,
+                    onRevealNow: notifyServerVideoFinished
+                });
+            } else {
+                document.getElementById('video-wait-notice').classList.add('hidden');
+                if (data.media) {
+                    renderMediaInBox(data.media, mc, { autoPlay: false });
+                }
+                notifyServerVideoFinished();
+            }
+        });
+
+        socket.on('reveal-question', (data) => {
+            questionRevealed = true;
+            document.getElementById('video-wait-notice').classList.add('hidden');
+            document.getElementById('question-content-after-video').classList.remove('hidden');
+            document.getElementById('question-text').innerText = data.q;
+
+            const grid = document.getElementById('host-answers');
+            grid.innerHTML = '';
+            data.options.forEach((opt, index) => {
+                if (opt) grid.innerHTML += `<div class="btn-answer btn-${index}">${opt}</div>`;
+            });
+
+            let timeLeft = data.duration || 10;
+            const circle = document.getElementById('timer-circle');
+            circle.innerText = timeLeft;
+            if (timerInterval) clearInterval(timerInterval);
+
+            const bar = document.getElementById('timer-bar');
+            bar.style.animationDuration = (data.duration || 10) + 's';
+            bar.classList.remove('anim-timer');
+            void bar.offsetWidth;
+            bar.classList.add('anim-timer');
+
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                circle.innerText = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    socket.emit('time-up');
+                }
+            }, 1000);
+        });
+
+        socket.on('show-leaderboard', (payload) => {
+            stopAllVideos();
+            if (timerInterval) clearInterval(timerInterval);
+            resumeMusicAfterVideo();
+
+            const players = Array.isArray(payload) ? payload : (payload.players || []);
+            const explanation = Array.isArray(payload) ? '' : payload.explanation;
+            const explanationMedia = Array.isArray(payload) ? null : payload.explanationMedia;
+
+            document.getElementById('question-screen').classList.add('hidden');
+            document.getElementById('leaderboard-screen').classList.remove('hidden');
+            document.getElementById('scores').innerHTML = players.map((p, i) => `<div>#${i+1} <b>${p.name.toUpperCase()}</b> : ${p.score} PTS</div>`).join('');
+            renderExplanationBlock(explanation, explanationMedia, document.getElementById('host-explanation-box'));
+        });
+
+        socket.on('game-over', (players) => {
+            stopAllVideos();
+            if (timerInterval) clearInterval(timerInterval);
+            gameStarted = false;
+            resumeMusicAfterVideo();
+
+            document.getElementById('leaderboard-screen').classList.add('hidden');
+            document.getElementById('final-screen').classList.remove('hidden');
+            
+            const container = document.getElementById('final-scores');
+            container.innerHTML = "";
+
+            const podium = players.slice(0, 3);
+
+            const createWinnerEl = (player, rank) => {
+                const div = document.createElement('h2');
+                let medal = rank === 0 ? "🥇 " : rank === 1 ? "🥈 " : "🥉 ";
+                let rankClass = rank === 0 ? "winner-1" : (rank === 1 ? "winner-2" : "winner-3");
+                
+                div.className = `${rankClass} animate-pop`;
+                div.style.opacity = "0";
+                div.innerHTML = `${medal}${player.name.toUpperCase()} <br> 
+                                 <span style="font-size: 0.7em; color: #333;">${player.score} PTS</span>`;
+                return div;
+            };
+
+            if (podium[2]) {
+                setTimeout(() => {
+                    const el = createWinnerEl(podium[2], 2);
+                    container.appendChild(el);
+                    el.style.opacity = "1";
+                }, 1000);
+            }
+
+            if (podium[1]) {
+                setTimeout(() => {
+                    const el = createWinnerEl(podium[1], 1);
+                    container.insertBefore(el, container.firstChild);
+                    el.style.opacity = "1";
+                }, 2500);
+            }
+
+            if (podium[0]) {
+                setTimeout(() => {
+                    const el = createWinnerEl(podium[0], 0);
+                    container.insertBefore(el, container.firstChild);
+                    el.style.opacity = "1";
+                }, 4500);
+            }
+        });
+
+        function nextQuestion() {
+            stopAllVideos();
+            if (timerInterval) clearInterval(timerInterval);
+            resumeMusicAfterVideo();
+            socket.emit('next-step');
+        }
+
+        function resetGame(clearAll) {
+            stopAllVideos();
+            if (timerInterval) clearInterval(timerInterval);
+            gameStarted = false;
+            music.pause();
+            updateMusicButtonsUI();
+            socket.emit('reset-game', clearAll);
+        }
+
+        socket.on('game-reset', () => {
+            stopAllVideos();
+            document.getElementById('final-screen').classList.add('hidden');
+            document.getElementById('setup-screen').classList.remove('hidden');
+            socket.emit('request-list');
+        });
+    </script>
+</body>
+</html>

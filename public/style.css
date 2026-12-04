@@ -1,0 +1,179 @@
+body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; text-align: center; margin: 0; background: #f2f2f2; }
+h1, h2 { color: #333; }
+
+/* CONTENEUR PRINCIPAL */
+#lobby {
+    max-width: 800px; /* On limite la largeur pour que ça reste centré */
+    margin: 0 auto;
+    padding-bottom: 50px;
+}
+
+/* FORMULAIRE */
+#creation-form { 
+    background: white; 
+    padding: 30px; 
+    margin: 20px auto; 
+    border-radius: 10px; 
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1); 
+}
+
+/* Champ Question */
+#q-text {
+    width: 90%;
+    padding: 10px;
+    font-size: 16px;
+    margin-bottom: 20px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+}
+
+/* ZONE DE PRÉVISUALISATION (La correction vidéo est ici) */
+#preview-box {
+    margin: 10px auto 20px auto;
+    width: 100%;
+    height: 200px; /* Hauteur fixe pour éviter que ça cache le reste */
+    border: 1px dashed #ddd;
+    display: none; /* Caché par défaut */
+    justify-content: center;
+    align-items: center;
+    background: #fafafa;
+    border-radius: 8px;
+    overflow: hidden; /* Coupe tout ce qui dépasse */
+}
+
+#preview-box img, #preview-box video {
+    max-width: 100%; 
+    max-height: 100%; /* Force l'image/vidéo à tenir dans la boite */
+    object-fit: contain; /* Garde les proportions */
+}
+
+/* ALIGNEMENT DES RÉPONSES (Cases + Texte) */
+.input-group {
+    display: flex;           /* Active le mode flexible */
+    align-items: center;     /* Centre verticalement */
+    justify-content: center; /* Centre horizontalement */
+    margin-bottom: 10px;
+    width: 100%;
+}
+
+.correct-cb {
+    width: 25px;
+    height: 25px;
+    cursor: pointer;
+    margin-right: 15px; /* Espace entre la case et le texte */
+    accent-color: #26890c; /* Couleur de la coche */
+}
+
+.input-ans {
+    width: 70%; /* Largeur du champ texte */
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    font-size: 14px;
+}
+
+/* Bordures colorées */
+.red { border-left: 5px solid #e21b3c; }
+.blue { border-left: 5px solid #1368ce; }
+.yellow { border-left: 5px solid #d89e00; }
+.green { border-left: 5px solid #26890c; }
+
+/* LISTE DES QUESTIONS AJOUTÉES */
+.question-item {
+    background: white;
+    padding: 15px;
+    margin: 10px 0;
+    border-radius: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    text-align: left;
+}
+.question-actions button {
+    margin-left: 5px;
+    padding: 5px 10px;
+    font-size: 12px;
+}
+.btn-edit { background-color: #ff9800; color: white; }
+.btn-del { background-color: #f44336; color: white; }
+
+/* Boutons principaux */
+.add-btn { background-color: #26890c; color: white; padding: 12px 25px; font-size: 16px; border-radius: 5px; border:none; cursor:pointer; margin-top:10px;}
+.start-btn { background-color: #333; color: white; padding: 15px 40px; font-size: 18px; margin-top: 20px; border-radius: 5px; border:none; cursor:pointer;}
+
+/* Classes utilitaires */
+.hidden { display: none !important; }
+#media-container { width: 100%; height: 40vh; margin: 10px auto; display: none; background: black; border-radius: 10px; overflow: hidden; }
+#media-container img, #media-container video { width: 100%; height: 100%; object-fit: contain; }
+#timer-circle { width: 80px; height: 80px; background-color: #333; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 40px; margin: 0 auto 20px auto; border: 5px solid #864cbf; }
+.urgent { background-color: #e21b3c !important; animation: pulse 0.5s infinite alternate; }
+@keyframes pulse { from { transform: scale(1); } to { transform: scale(1.1); } }
+.answers-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; padding: 20px; height: 50vh; }
+.btn-answer { color: white; font-size: 24px; display:flex; align-items:center; justify-content:center; border-radius:5px;}
+.btn-0 { background-color: #e21b3c; } .btn-1 { background-color: #1368ce; } .btn-2 { background-color: #d89e00; } .btn-3 { background-color: #26890c; }
+#timer-container { width: 100%; height: 20px; background-color: #ddd; margin-bottom: 20px; display: none; }
+#timer-bar { width: 100%; height: 100%; background-color: #864cbf; }
+.anim-timer { animation: shrink 10s linear forwards; }
+@keyframes shrink { from { width: 100%; } to { width: 0%; } }
+
+.question-actions {
+    display: flex;
+    gap: 5px; /* Espace entre les boutons */
+    min-width: 80px; /* S'assure qu'ils ont de la place */
+}
+.question-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center; /* Centre verticalement */
+}
+
+#setup-screen, #lobby-screen {
+    background-color: rgba(255, 255, 255, 0.95);
+    padding: 30px;
+    border-radius: 20px;
+    margin: 0 auto 30px auto;
+    max-width: 850px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5); 
+    border: 3px solid #333; 
+}
+
+#player-list-lobby {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 15px;
+    margin: 30px 0;
+    font-family: 'Bangers', cursive;
+    font-size: 32px;
+}
+
+.answers-grid {
+    display: flex;
+    flex-direction: column; /* Les boutons s'empilent verticalement */
+    gap: 15px;
+    margin-top: 20px;
+}
+
+
+/* Animation d'apparition */
+.animate-pop {
+    animation: popIn 0.6s cubic-bezier(0.17, 0.89, 0.32, 1.49) forwards;
+}
+
+@keyframes popIn {
+    0% { transform: scale(0); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+/* Styles des rangs */
+.winner-1 { 
+    font-size: 55px !important; 
+    border: 5px solid #d89e00 !important; 
+    background: #fffdf5 !important;
+    box-shadow: 0 0 20px rgba(216, 158, 0, 0.4) !important;
+}
+.winner-2 { font-size: 40px !important; border-color: #999 !important; }
+.winner-3 { font-size: 35px !important; border-color: #cd7f32 !important; }
+
+.hidden { display: none !important; }

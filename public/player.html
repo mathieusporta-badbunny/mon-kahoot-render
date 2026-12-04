@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Joueur</title>
+    <link rel="stylesheet" href="style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="/socket.io/socket.io.js"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bangers&display=swap" rel="stylesheet">
+
+    <style>
+        /* --- STYLE GLOBAL --- */
+        body {
+            background-image: url('background quiz.jpg'); 
+            background-size: cover;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+            background-position: center;
+            margin: 0;
+            font-family: 'Bangers', cursive; 
+            letter-spacing: 1px;
+        }
+
+        #login, #game-pad, #result-screen {
+            background-color: rgba(255, 255, 255, 0.95);
+            padding: 25px;
+            border-radius: 20px;
+            margin: 40px auto;
+            max-width: 500px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+            border: 4px solid #333;
+            text-align: center;
+        }
+        
+        h1, h3 { 
+            color: #333; 
+            text-shadow: 3px 3px 0px #fff, 5px 5px 0px rgba(0,0,0,0.2); 
+        }
+
+        #username {
+            padding: 20px; width: 85%; margin-bottom: 25px; border-radius: 10px; 
+            border: 3px solid #333; font-size: 32px; font-family: 'Bangers', cursive;
+            text-align: center; background: #f9f9f9;
+        }
+
+        #login button {
+            padding: 20px; background: #e21b3c; color: white; width: 90%; 
+            border: 3px solid #333; border-radius: 10px; font-size: 40px; 
+            font-family: 'Bangers', cursive; cursor: pointer;
+            box-shadow: 0 6px 0 #333; transition: all 0.1s;
+        }
+        #login button:active { box-shadow: 0 2px 0 #333; transform: translateY(4px); }
+
+        .answers-grid {
+            display: grid;
+            grid-template-columns: 1fr; 
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .btn-answer {
+            padding: 15px;
+            font-size: 28px;
+            min-height: 70px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 4px solid transparent;
+            color: white;
+            text-shadow: 2px 2px 0px #333;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-family: 'Bangers', cursive;
+            opacity: 0.9;
+        }
+
+        .btn-answer.selected {
+            border: 6px solid #000 !important;
+            opacity: 1;
+            transform: scale(0.95);
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.3);
+        }
+        
+        .btn-0 { background-color: #e74c3c; } 
+        .btn-1 { background-color: #3498db; } 
+        .btn-2 { background-color: #f1c40f; } 
+        .btn-3 { background-color: #2ecc71; } 
+
+        #validate-btn {
+            width: 100%; padding: 20px; background-color: #333; color: white;
+            font-size: 30px; border: 3px solid black; margin-top: 25px;
+            border-radius: 15px; cursor: pointer; box-shadow: 0 6px 0 #000;
+            font-family: 'Bangers', cursive;
+        }
+        #validate-btn:active { background-color: #000; box-shadow: 0 2px 0 #000; transform: translateY(4px); }
+        
+        #timer-container { width: 100%; height: 20px; background-color: #ddd; margin-bottom: 20px; border-radius: 10px; overflow: hidden; display:none; border: 2px solid #333;}
+        #timer-bar { width: 100%; height: 100%; background-color: #864cbf; }
+        .anim-timer { animation-name: shrink; animation-timing-function: linear; animation-fill-mode: forwards; }
+        @keyframes shrink { from { width: 100%; } to { width: 0%; } }
+
+        #msg-result { font-size: 60px; text-shadow: 3px 3px 0px #333; }
+    </style>
+</head>
+<body>
+    
+    <div id="login">
+        <h1>Rejoindre le Quiz !</h1>
+        <input type="text" id="username" placeholder="TON PSEUDO ICI...">
+        <button onclick="join()">GO ! 🚀</button>
+    </div>
+
+    <div id="game-pad" class="hidden">
+        <div id="timer-container"><div id="timer-bar"></div></div>
+        <h3 id="status-text" style="font-size: 24px;">Regarde l'écran principal !</h3>
+        
+        <div class="answers-grid" id="player-answers"></div>
+
+        <button id="validate-btn" onclick="sendFinalAnswer()">VALIDER MA RÉPONSE</button>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <h1 id="msg-result">?</h1>
+    </div>
+
+    <script>
+        const socket = io();
+        let hasJoined = false;
+        let currentSelection = []; 
+        let hasAnswered = false;
+        let questionTimeout;
+
+        function join() {
+            const name = document.getElementById('username').value;
+            if(name) {
+                hasJoined = true;
+                socket.emit('player-join', name);
+                document.getElementById('login').classList.add('hidden');
+                document.getElementById('game-pad').classList.remove('hidden');
+                document.getElementById('status-text').innerText = "En attente...";
+                document.querySelector('.answers-grid').style.visibility = 'hidden';
+                document.getElementById('validate-btn').style.display = 'none';
+            }
+        }
+
+        socket.on('new-question', () => {
+            if (!hasJoined) return;
+            if (questionTimeout) clearTimeout(questionTimeout);
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('game-pad').classList.remove('hidden');
+            document.getElementById('timer-container').style.display = 'none';
+            document.getElementById('status-text').innerText = "Regarde la vidéo sur l'écran principal ! 🎬";
+            document.querySelector('.answers-grid').style.visibility = 'hidden';
+            document.getElementById('validate-btn').style.display = 'none';
+            currentSelection = [];
+            hasAnswered = false;
+        });
+
+        socket.on('reveal-question', (data) => {
+            if (!hasJoined) return;
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('game-pad').classList.remove('hidden');
+            
+            const grid = document.getElementById('player-answers');
+            grid.style.visibility = 'visible';
+            grid.innerHTML = '';
+
+            document.getElementById('validate-btn').style.display = 'block';
+            
+            currentSelection = [];
+            hasAnswered = false;
+
+            data.options.forEach((opt, i) => {
+                if (opt && opt.trim() !== "") {
+                    const btn = document.createElement('button');
+                    btn.id = `btn-${i}`;
+                    btn.className = `btn-answer btn-${i}`;
+                    btn.innerText = opt;
+                    btn.onclick = () => toggleAnswer(i);
+                    grid.appendChild(btn);
+                }
+            });
+
+            document.getElementById('status-text').innerText = "Sélectionne tes réponses :";
+
+            const timerBar = document.getElementById('timer-bar');
+            document.getElementById('timer-container').style.display = 'block';
+            timerBar.classList.remove('anim-timer'); 
+            void timerBar.offsetWidth; 
+            
+            const duration = data.duration || 10; 
+            timerBar.style.animationDuration = duration + 's'; 
+            timerBar.classList.add('anim-timer');
+
+            if(questionTimeout) clearTimeout(questionTimeout);
+            questionTimeout = setTimeout(() => {
+                if(!hasAnswered) {
+                    hasAnswered = true;
+                    document.getElementById('status-text').innerText = "Temps écoulé ! ⌛";
+                    grid.style.visibility = 'hidden';
+                    document.getElementById('validate-btn').style.display = 'none';
+                }
+            }, duration * 1000);
+        });
+
+        function toggleAnswer(index) {
+            if(hasAnswered) return; 
+
+            const btn = document.getElementById('btn-' + index);
+            
+            if(currentSelection.includes(index)) {
+                currentSelection = currentSelection.filter(i => i !== index);
+                btn.classList.remove('selected');
+            } else {
+                currentSelection.push(index);
+                btn.classList.add('selected');
+            }
+        }
+
+        function sendFinalAnswer() {
+            if(!hasAnswered && currentSelection.length > 0) {
+                socket.emit('submit-answer', currentSelection);
+                hasAnswered = true; 
+                clearTimeout(questionTimeout); 
+                document.getElementById('status-text').innerText = "Réponse envoyée !";
+                document.querySelector('.answers-grid').style.visibility = 'hidden';
+                document.getElementById('validate-btn').style.display = 'none';
+            }
+        }
+
+        socket.on('answer-result', (result) => {
+            if(questionTimeout) clearTimeout(questionTimeout);
+            document.getElementById('game-pad').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            const msg = document.getElementById('msg-result');
+            
+            if(result.correct) {
+                msg.innerText = "PARFAIT ! 🎉";
+                msg.style.color = "#2ecc71";
+                msg.innerHTML += `<br><span style="font-size:40px; color:#333; text-shadow:none;">+${result.points} points !</span>`;
+            } else {
+                msg.innerText = "DOMMAGE... 😢";
+                msg.style.color = "#e74c3c";
+                msg.innerHTML += `<br><span style="font-size:40px; color:#333; text-shadow:none;">0 points</span>`;
+            }
+        });
+    </script>
+</body>
+</html>

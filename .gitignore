@@ -1,0 +1,5 @@
+node_modules/
+public/uploads/*
+!public/uploads/.gitkeep
+saved_quizzes/*
+!saved_quizzes/.gitkeep
